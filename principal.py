@@ -15,7 +15,7 @@ from grove.grove_servo import GroveServo
 import seeed_dht
 
 
-#lcd = JHD1802() #PuertoI2C
+lcd = JHD1802() #PuertoI2C
 SensorDistancia = GroveUltrasonicRanger(5) #Sensor de distancia al 5
 servo = GroveServo(12) #El servo al PWM
 #SensorMovimiento = GroveMiniPIRMotionSensor(16) #El sensor de movimiento en el PIN 16
@@ -71,6 +71,12 @@ def medir_distancia():
     print(f"Distancia: {distancia:.2f} cm")
     return distancia
 
+def detect_temp_hum():
+    print("nah")
+
+def detect_mov():
+    print("nah")
+
 def declarar_bandera(distancia):
     if distancia <= DISTANCIA_BAND_ROJA:#Bandera roja
         Estado_Bandera = Bandera.ROJA
@@ -82,31 +88,41 @@ def declarar_bandera(distancia):
     return Estado_Bandera
 
 
+def Mostrar_LCD():
+    lcd.clear()
 
-def buzzer_suena(distancia):#Hace sonar el buzzer cuando la distancia es la cercana a la roja
-    if distancia <= DISTANCIA_BAND_ROJA:
+    lcd.setCursor(0, 0)
+    lcd.write
+
+
+def buzzer_suena(sonar):#Hace sonar el buzzer cuando la distancia es la cercana a la roja
+    if sonar == "SI":
         buzzer.write(1)
     else:
-        buzzer.write(0) # apagamos cuando se salga de la distancia
+        buzzer.write(0) 
 
 
-def mov_band_servo(bandera):
+def mostrar_información(bandera):
     match bandera:
         case Bandera.VERDE:
             servo.setAngle(POSICION_BAND_VERDE)
-            print("Verde=============")
+            print("Verde-------------")
+            buzzer.write(0)
         case Bandera.AMARILLA:
             servo.setAngle(POSICION_BAND_AMARILLA)
-            print("Amarillo----------")
+            print("Amarillo==========")
+            buzzer.write(0)
         case Bandera.ROJA:
             servo.setAngle(POSICION_BAND_ROJA)
             print("ROJO-##############")
+            buzzer.write(1)# Encendemos cuando esta demasiado cerca
     
 
 while True:
     time.sleep(3)
     distancia_mar = medir_distancia()
     Bandera_levantada = declarar_bandera(distancia_mar)
-    mov_band_servo(Bandera_levantada)
-    #buzzer_suena(distancia_mar)
+
+    # Ahora movemos la información a los outputs
+    declarar_band_servo_buzz(Bandera_levantada)
 
