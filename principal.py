@@ -57,6 +57,8 @@ def detener_prog(sig, frame):
     print("....")
     print("MEDICIÓN DETENIDA")
     buzzer.write(0)
+    lcd.clear()
+    servo.setAngle(0)
     sys.exit(0)
     
 signal.signal(signal.SIGINT, detener_prog)
@@ -88,41 +90,44 @@ def declarar_bandera(distancia):
     return Estado_Bandera
 
 
-def Mostrar_LCD():
+def Mostrar_LCD(bandera):
     lcd.clear()
 
     lcd.setCursor(0, 0)
-    lcd.write
+    lcd.write(f"FLAG: {bandera.value:8}")
 
+    lcd.setCursor(1, 0)
+    lcd.write(f"Temp: Hum: ")
 
-def buzzer_suena(sonar):#Hace sonar el buzzer cuando la distancia es la cercana a la roja
-    if sonar == "SI":
-        buzzer.write(1)
-    else:
-        buzzer.write(0) 
 
 
 def mostrar_información(bandera):
-    match bandera:
-        case Bandera.VERDE:
-            servo.setAngle(POSICION_BAND_VERDE)
-            print("Verde-------------")
+    try:
+        match bandera:
+            case Bandera.VERDE:
+                servo.setAngle(POSICION_BAND_VERDE)
+                print("Verde-------------")
+                buzzer.write(0)
+                Mostrar_LCD(bandera)
+            case Bandera.AMARILLA:
+                servo.setAngle(POSICION_BAND_AMARILLA)
+                print("Amarillo==========")
+                buzzer.write(0)
+                Mostrar_LCD(bandera)
+            case Bandera.ROJA:
+                servo.setAngle(POSICION_BAND_ROJA)
+                print("ROJO-##############")
+                buzzer.write(0)# Encendemos cuando esta demasiado cerca
+                Mostrar_LCD(bandera)
+    except KeyboardInterrupt:
+            lcd.clear()
             buzzer.write(0)
-        case Bandera.AMARILLA:
-            servo.setAngle(POSICION_BAND_AMARILLA)
-            print("Amarillo==========")
-            buzzer.write(0)
-        case Bandera.ROJA:
-            servo.setAngle(POSICION_BAND_ROJA)
-            print("ROJO-##############")
-            buzzer.write(1)# Encendemos cuando esta demasiado cerca
-    
+            servo.setAngle(0)
 
-while True:
+while True:    
     time.sleep(3)
     distancia_mar = medir_distancia()
     Bandera_levantada = declarar_bandera(distancia_mar)
-
     # Ahora movemos la información a los outputs
-    declarar_band_servo_buzz(Bandera_levantada)
-
+    mostrar_información(Bandera_levantada)
+    
