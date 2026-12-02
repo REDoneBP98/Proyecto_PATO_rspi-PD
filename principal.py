@@ -17,7 +17,7 @@ import seeed_dht
 
 #lcd = JHD1802() #PuertoI2C
 SensorDistancia = GroveUltrasonicRanger(5) #Sensor de distancia al 5
-#servo = GroveServo(12) #El servo al PWM
+servo = GroveServo(12) #El servo al PWM
 #SensorMovimiento = GroveMiniPIRMotionSensor(16) #El sensor de movimiento en el PIN 16
 #SensorHYT = seeed_dht.DHT("11", 18) # Sensor de humedad y temperatura al 18
 buzzer = GPIO(22, GPIO.OUT) # El buzzer al 22
@@ -36,6 +36,10 @@ Estado_Bandera = Bandera.VERDE
 #                   CAMBIAR    
 DISTANCIA_BAND_ROJA = 5.0 # La distancia mínima a partir de la cual se considera bandera roja, cm
 DISTANCIA_BAND_AMARILLA = 20.0 # Lo mismo pero para otras banderas
+
+POSICION_BAND_VERDE = 0
+POSICION_BAND_AMARILLA = 90
+POSICION_BAND_ROJA = 180
 
 def mostrar_bandera(banderota):
     match banderota:
@@ -77,23 +81,32 @@ def declarar_bandera(distancia):
 
     return Estado_Bandera
 
-def buzzer_suena(distancia):#Hace sonar el buzzer
+
+
+def buzzer_suena(distancia):#Hace sonar el buzzer cuando la distancia es la cercana a la roja
     if distancia <= DISTANCIA_BAND_ROJA:
         buzzer.write(1)
     else:
         buzzer.write(0) # apagamos cuando se salga de la distancia
 
-def mov_band_servo():
-    #aún nada
-    print("nada...")
 
-
+def mov_band_servo(bandera):
+    match bandera:
+        case Bandera.VERDE:
+            servo.setAngle(POSICION_BAND_VERDE)
+            print("Verde=============")
+        case Bandera.AMARILLA:
+            servo.setAngle(POSICION_BAND_AMARILLA)
+            print("Amarillo----------")
+        case Bandera.ROJA:
+            servo.setAngle(POSICION_BAND_ROJA)
+            print("ROJO-##############")
+    
 
 while True:
     time.sleep(3)
     distancia_mar = medir_distancia()
-    bandera_levantada = declarar_bandera(distancia_mar)
-    mostrar_bandera(bandera_levantada)#Sirve para mostrar la bandera
-
+    Bandera_levantada = declarar_bandera(distancia_mar)
+    mov_band_servo(Bandera_levantada)
     #buzzer_suena(distancia_mar)
 
