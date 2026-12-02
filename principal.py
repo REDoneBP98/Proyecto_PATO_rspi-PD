@@ -18,8 +18,8 @@ import seeed_dht
 lcd = JHD1802() #PuertoI2C
 SensorDistancia = GroveUltrasonicRanger(5) #Sensor de distancia al 5
 servo = GroveServo(12) #El servo al PWM
-#SensorMovimiento = GroveMiniPIRMotionSensor(16) #El sensor de movimiento en el PIN 16
-#SensorHYT = seeed_dht.DHT("11", 18) # Sensor de humedad y temperatura al 18
+#SensorMovimiento = GroveMiniPIRMotionSensor(18) #El sensor de movimiento en el PIN 18
+SensorHYT = seeed_dht.DHT("11", 16) # Sensor de humedad y temperatura al 16
 buzzer = GPIO(22, GPIO.OUT) # El buzzer al 22
 
 #QUEDA EL APARTADO QUE MANDA COSAS A SUPABASE
@@ -73,8 +73,12 @@ def medir_distancia():
     print(f"Distancia: {distancia:.2f} cm")
     return distancia
 
-def detect_temp_hum():
-    print("nah")
+def detect_hum_temp():
+    humedad, temperatura = SensorHYT.read()
+
+    print (f"Humedad: {humedad} % | Temp: {temperatura}")
+
+    return humedad, temperatura
 
 def detect_mov():
     print("nah")
@@ -90,35 +94,35 @@ def declarar_bandera(distancia):
     return Estado_Bandera
 
 
-def Mostrar_LCD(bandera):
+def Mostrar_LCD(bandera, temp, hum):
     lcd.clear()
 
     lcd.setCursor(0, 0)
     lcd.write(f"FLAG: {bandera.value:8}")
 
     lcd.setCursor(1, 0)
-    lcd.write(f"Temp: Hum: ")
+    lcd.write(f"Temp:{temp}C Hum:{hum}%")
 
 
 
-def mostrar_información(bandera):
+def mostrar_información(bandera, temp, hum):
     try:
         match bandera:
             case Bandera.VERDE:
                 servo.setAngle(POSICION_BAND_VERDE)
                 print("Verde-------------")
                 buzzer.write(0)
-                Mostrar_LCD(bandera)
+                Mostrar_LCD(bandera, temp, hum)
             case Bandera.AMARILLA:
                 servo.setAngle(POSICION_BAND_AMARILLA)
                 print("Amarillo==========")
                 buzzer.write(0)
-                Mostrar_LCD(bandera)
+                Mostrar_LCD(bandera, temp, hum)
             case Bandera.ROJA:
                 servo.setAngle(POSICION_BAND_ROJA)
                 print("ROJO-##############")
                 buzzer.write(0)# Encendemos cuando esta demasiado cerca
-                Mostrar_LCD(bandera)
+                Mostrar_LCD(bandera, temp, hum)
     except KeyboardInterrupt:
             lcd.clear()
             buzzer.write(0)
@@ -126,8 +130,10 @@ def mostrar_información(bandera):
 
 while True:    
     time.sleep(3)
-    distancia_mar = medir_distancia()
-    Bandera_levantada = declarar_bandera(distancia_mar)
+    distancia_mar = medir_distancia()# Medimos la distancia al mar
+    Bandera_levantada = declarar_bandera(distancia_mar)# Declaramos la bandera en base a la dustancia
+    hum, temp = detect_hum_temp()# Cogemos la humedad y temperatura
     # Ahora movemos la información a los outputs
-    mostrar_información(Bandera_levantada)
+
+    mostrar_información(Bandera_levantada, temp, hum)
     
