@@ -4,6 +4,7 @@ import socket
 import signal
 import sys
 import time
+from enum import Enum
 from urllib import request
 
 from grove.display.jhd1802 import JHD1802
@@ -25,10 +26,25 @@ buzzer = GPIO(22, GPIO.OUT) # El buzzer al 22
 SUPABASE_URL = "https://<your-project>.supabase.co"
 SUPABASE_KEY = "b_secret_<your-key>" 
 
+class Bandera(Enum):
+    VERDE = "Verde"
+    AMARILLA = "Amarilla"
+    ROJA = "Roja"
+
+Estado_Bandera = Bandera.VERDE
+
 #                   CAMBIAR    
 DISTANCIA_BAND_ROJA = 5.0 # La distancia mínima a partir de la cual se considera bandera roja, cm
 DISTANCIA_BAND_AMARILLA = 20.0 # Lo mismo pero para otras banderas
-DISTANCIA_BAND_VERDE = 45.0
+
+def mostrar_bandera(banderota):
+    match banderota:
+        case Bandera.VERDE:
+            print("Verde=============")
+        case Bandera.AMARILLA:
+            print("Amarillo----------")
+        case Bandera.ROJA:
+            print("ROJO-##############")
 
 def detener_prog(sig, frame):
     print("Deteniendo medición....!")
@@ -50,9 +66,18 @@ def medir_distancia():
     #Mostramos el resultado con 2 decimales, en cm.
     print(f"Distancia: {distancia:.2f} cm")
     return distancia
-    time.sleep(0.5)
 
-def buzzer_suena(distancia):#PROBAR
+def declarar_bandera(distancia):
+    if distancia <= DISTANCIA_BAND_ROJA:#Bandera roja
+        Estado_Bandera = Bandera.ROJA
+    elif (distancia <= DISTANCIA_BAND_AMARILLA) and (distancia > DISTANCIA_BAND_ROJA): #Bandera amarilla
+        Estado_Bandera = Bandera.AMARILLA
+    elif (distancia > DISTANCIA_BAND_AMARILLA): #Bandera verde
+        Estado_Bandera = Bandera.VERDE
+
+    return Estado_Bandera
+
+def buzzer_suena(distancia):#Hace sonar el buzzer
     if distancia <= DISTANCIA_BAND_ROJA:
         buzzer.write(1)
     else:
@@ -62,8 +87,13 @@ def mov_band_servo():
     #aún nada
     print("nada...")
 
-while True:
-    distancia_mar = medir_distancia()
 
-    buzzer_suena(distancia_mar)
+
+while True:
+    time.sleep(3)
+    distancia_mar = medir_distancia()
+    bandera_levantada = declarar_bandera(distancia_mar)
+    mostrar_bandera(bandera_levantada)#Sirve para mostrar la bandera
+
+    #buzzer_suena(distancia_mar)
 
