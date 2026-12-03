@@ -12,6 +12,7 @@ from grove.grove_ultrasonic_ranger import GroveUltrasonicRanger
 from grove.grove_mini_pir_motion_sensor import GroveMiniPIRMotionSensor
 from grove.gpio import GPIO
 from grove.grove_servo import GroveServo
+from datetime import datetime, timezone
 import seeed_dht
 
 
@@ -21,10 +22,6 @@ servo = GroveServo(12) #El servo al PWM
 SensorMovimiento = GroveMiniPIRMotionSensor(18) #El sensor de movimiento en el PIN 18
 SensorHYT = seeed_dht.DHT("11", 16) # Sensor de humedad y temperatura al 16
 buzzer = GPIO(22, GPIO.OUT) # El buzzer al 22
-
-#QUEDA EL APARTADO QUE MANDA COSAS A SUPABASE
-SUPABASE_URL = "https://<your-project>.supabase.co"
-SUPABASE_KEY = "b_secret_<your-key>" 
 
 class Bandera(Enum):
     VERDE = "Verde"
@@ -43,6 +40,41 @@ DISTANCIA_BAND_AMARILLA = 20.0 # Lo mismo pero para otras banderas
 POSICION_BAND_VERDE = 5
 POSICION_BAND_AMARILLA = 90
 POSICION_BAND_ROJA = 170
+
+#QUEDA EL APARTADO QUE MANDA COSAS A SUPABASE
+SUPABASE_URL = "https://<your-project>.supabase.co"
+SUPABASE_KEY = "b_secret_<your-key>" 
+
+URL = SUPABASE_URL.rstrip("/") + "lo que sea que lleve a la ruta"
+
+fecha_hora_act = datetime.now().isoformat()#Hora española
+
+def save_fact_readings(temp, hum, pir):
+    row = {
+        "id": 1, #Cambiar
+        "measured_At": fecha_hora_act,
+        "temp_c": temp,
+        "humidity_pct": hum,
+        "pir_detected": pir,
+        "flag_id": 1 #Cambiar
+    }
+
+    req = request.Request(
+        URL,
+        data=json.dumps(row).encode(),
+        method="POST",
+        headers={
+            "apikey": SUPABASE_KEY,
+            "Authorization": f"Bearer {SUPABASE_KEY}",
+            "Content-Type": "application/json",
+        }
+    )
+
+    try:
+        request.urlopen(req, timeout=10).close()
+        print(f"Data saved, row sended", flush=True)
+    except Exception as e:
+        print(f"upload failed: {e}", flush=True)
 
 def mostrar_bandera(banderota):
     match banderota:
