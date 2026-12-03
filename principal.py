@@ -121,12 +121,13 @@ def Aviso_Mov_LCD(bandera):#Aviso al detectar movimiento en el mar
     lcd.clear()
 
     lcd.setCursor(0, 0)
-    lcd.write(f"AVISO A BAÑISTAS")
+    lcd.write(f"AVISO A BANISTAS")
 
     lcd.setCursor(1, 0)
     lcd.write(f"BANDERA: {bandera.value:4}")
 
-    time.sleep(2)
+    time.sleep(2)#Dos segundos de márgen para leer el mensaje
+
     lcd.clear()
     
     lcd.setCursor(0, 0)
@@ -159,6 +160,10 @@ def mostrar_información(bandera, temp, hum):
 while True:    
     try:
         ahora = time.time()
+        print("=======================================")
+        print(f"{ahora}")
+        print("=======================================")
+
         #Esperamos a que la pase el tiempo suficiente para volver a medir la distancia, humedad, temp, y declarar otra bandera
         if(ahora - Ultima_Medicion) >= TIEMPO_ESPERA:
             Ultima_Medicion = ahora #Transofrmamos la última medición en el ahora
@@ -173,7 +178,7 @@ while True:
         if Bandera_Declarada == Bandera.ROJA:
             if SensorMovimiento.read() == 1:
                 Aviso_Mov_LCD(Bandera_Declarada)
-                buzzer.write(1)
+                buzzer.write(0)
                 Momento_mov_Detect = time.time()#Esto guarda el momento en el que se ha detectado movimiento
             else:
                 buzzer.write(0)
@@ -182,7 +187,7 @@ while True:
             buzzer.write(0)
 
         time.sleep(1)
-        
+
     except KeyboardInterrupt:
         lcd.clear()
         buzzer.write(0)
