@@ -124,16 +124,16 @@ def Aviso_Mov_LCD(bandera):#Aviso al detectar movimiento en el mar
     lcd.write(f"AVISO A BANISTAS")
 
     lcd.setCursor(1, 0)
-    lcd.write(f"BANDERA: {bandera.value:4}")
+    lcd.write(f"BANDERA: {bandera.value:7}")
 
     time.sleep(2)#Dos segundos de márgen para leer el mensaje
 
     lcd.clear()
     
     lcd.setCursor(0, 0)
-    lcd.write(f"PELIGRO ABANDONEN")
+    lcd.write(f"PELIGRO ABANDONA")
 
-    lcd.setCursor(0, 1)
+    lcd.setCursor(1, 0)
     lcd.write(f"LAS AGUAS")
 
 
