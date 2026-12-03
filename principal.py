@@ -31,22 +31,18 @@ class Bandera(Enum):
     AMARILLA = "Amarilla"
     ROJA = "Roja"
 
-class Band_Act(Enum):
-    VERDE = "Verde"
-    AMARILLA = "Amarilla"
-    ROJA = "Roja"
+#VARIABLES GLOBALES
+levantada = None
+Ultima_Medicion = 0
+TIEMPO_ESPERA = 4
 
-Estado_Bandera = Bandera.VERDE #Estado por defecto
-
-Detectar_Movimiento = False
-
-#                   CAMBIAR    
+#                   NO TIENEN PORQUE SER LAS DISTANCIAS REALES    
 DISTANCIA_BAND_ROJA = 5.0 # La distancia mínima a partir de la cual se considera bandera roja, cm
 DISTANCIA_BAND_AMARILLA = 20.0 # Lo mismo pero para otras banderas
 
 POSICION_BAND_VERDE = 5
 POSICION_BAND_AMARILLA = 90
-POSICION_BAND_ROJA = 175
+POSICION_BAND_ROJA = 170
 
 def mostrar_bandera(banderota):
     match banderota:
@@ -87,12 +83,6 @@ def detect_hum_temp():#Sensor de humedad y temperatura
 
     return humedad, temperatura
 
-def detect_mov():
-    global Detectar_Movimiento
-    Detectar_Movimiento = True
-
-SensorMovimiento.on_detect = detect_mov
-
 
 def declarar_bandera(distancia):
     if distancia <= DISTANCIA_BAND_ROJA:#Bandera roja
@@ -105,7 +95,7 @@ def declarar_bandera(distancia):
     return Estado_Bandera
 
 def mover_servo(pos_band):#Si se levanta una bandera y ya esta en esa posición, no se hace nada. Sino, se mueve hasta la misma
-    levantada = Bandera.ROJA
+    global levantada
     if (pos_band == POSICION_BAND_VERDE) and (levantada != Bandera.VERDE):
         levantada = Bandera.VERDE
         servo.setAngle(POSICION_BAND_VERDE)
@@ -113,8 +103,9 @@ def mover_servo(pos_band):#Si se levanta una bandera y ya esta en esa posición,
         levantada = Bandera.AMARILLA
         servo.setAngle(POSICION_BAND_AMARILLA)
     elif (pos_band == POSICION_BAND_ROJA) and (levantada != Bandera.ROJA):
-            levantada = Bandera.ROJA
-            servo.setAngle(POSICION_BAND_ROJA)
+        levantada = Bandera.ROJA
+        servo.setAngle(POSICION_BAND_ROJA)
+        buzzer.write(0)# Cambiar a 1
 
 
 def Mostrar_LCD(bandera, temp, hum):
@@ -146,46 +137,53 @@ def Aviso_Mov_LCD(bandera):#Aviso al detectar movimiento en el mar
 
 
 def mostrar_información(bandera, temp, hum):
-    try:
-        global Detectar_Movimiento
-        match bandera:
-            case Bandera.VERDE:
-                mover_servo(POSICION_BAND_VERDE)
-                print("Verde-------------")
-                buzzer.write(0)
-                Mostrar_LCD(bandera, temp, hum)
-            case Bandera.AMARILLA:
-                mover_servo(POSICION_BAND_AMARILLA)
-                print("Amarillo==========")
-                buzzer.write(0)
-                Mostrar_LCD(bandera, temp, hum)
-            case Bandera.ROJA:# Igual poner un if por si el servo ya esta en esa posición
-                mover_servo(POSICION_BAND_ROJA)
-                print("ROJO-##############")
-                buzzer.write(0)# Encendemos cuando esta demasiado cerca
-                if Detectar_Movimiento:
-                    Aviso_Mov_LCD(bandera)
-
-                    Detectar_Movimiento = False
-                else:
-                    Mostrar_LCD(bandera, temp, hum)
-
-    except KeyboardInterrupt:
-            lcd.clear()
+    global Detectar_Movimiento
+    match bandera:
+        case Bandera.VERDE:
+            mover_servo(POSICION_BAND_VERDE)
+            print("Verde-------------")
             buzzer.write(0)
-            servo.setAngle(0)
+            Mostrar_LCD(bandera, temp, hum)
+        case Bandera.AMARILLA:
+            mover_servo(POSICION_BAND_AMARILLA)
+            print("Amarillo==========")
+            buzzer.write(0)
+            Mostrar_LCD(bandera, temp, hum)
+        case Bandera.ROJA:
+            mover_servo(POSICION_BAND_ROJA)
+            print("ROJO-##############")
+
 
 
 
 while True:    
-    time.sleep(3)
+    try:
+        ahora = time.time()
+        #Esperamos a que la pase el tiempo suficiente para volver a medir la distancia, humedad, temp, y declarar otra bandera
+        if(ahora - Ultima_Medicion) >= TIEMPO_ESPERA:
+            Ultima_Medicion = ahora #Transofrmamos la última medición en el ahora
+            distancia_mar = medir_distancia()# Medimos la distancia al mar
+            Bandera_Declarada = declarar_bandera(distancia_mar)# Declaramos la bandera en base a la dustancia
+            hum, temp = detect_hum_temp()# Cogemos la humedad y temperatura
 
-    distancia_mar = medir_distancia()# Medimos la distancia al mar
-    Bandera_levantada = declarar_bandera(distancia_mar)# Declaramos la bandera en base a la dustancia
-    hum, temp = detect_hum_temp()# Cogemos la humedad y temperatura
+            mostrar_información(Bandera_Declarada, temp, hum)
+        
+        # Ahora movemos la información a los outputs
+        
+        if Bandera_Declarada == Bandera.ROJA:
+            if SensorMovimiento.read() == 1:
+                Aviso_Mov_LCD(Bandera_Declarada)
+                buzzer.write(1)
+                Momento_mov_Detect = time.time()#Esto guarda el momento en el que se ha detectado movimiento
+            else:
+                buzzer.write(0)
+                Mostrar_LCD(Bandera_Declarada, temp, hum)
+        else:
+            buzzer.write(0)
 
-    
-    # Ahora movemos la información a los outputs
-
-    mostrar_información(Bandera_levantada, temp, hum)
-    
+        time.sleep(1)
+        
+    except KeyboardInterrupt:
+        lcd.clear()
+        buzzer.write(0)
+        servo.setAngle(0)
