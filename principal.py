@@ -18,7 +18,7 @@ import seeed_dht
 lcd = JHD1802() #PuertoI2C
 SensorDistancia = GroveUltrasonicRanger(5) #Sensor de distancia al 5
 servo = GroveServo(12) #El servo al PWM
-#SensorMovimiento = GroveMiniPIRMotionSensor(18) #El sensor de movimiento en el PIN 18
+SensorMovimiento = GroveMiniPIRMotionSensor(18) #El sensor de movimiento en el PIN 18
 SensorHYT = seeed_dht.DHT("11", 16) # Sensor de humedad y temperatura al 16
 buzzer = GPIO(22, GPIO.OUT) # El buzzer al 22
 
@@ -31,7 +31,9 @@ class Bandera(Enum):
     AMARILLA = "Amarilla"
     ROJA = "Roja"
 
-Estado_Bandera = Bandera.VERDE
+Estado_Bandera = Bandera.VERDE #Estado por defecto
+
+Detectar_Movimiento = False
 
 #                   CAMBIAR    
 DISTANCIA_BAND_ROJA = 5.0 # La distancia mínima a partir de la cual se considera bandera roja, cm
@@ -63,7 +65,7 @@ def detener_prog(sig, frame):
     
 signal.signal(signal.SIGINT, detener_prog)
 
-def medir_distancia():
+def medir_distancia():#Medimos la distancia al mar
     print("Midiendo la distancia al mar, pulsa (Ctrl + c) para salir")
 
     #Obtenemos la distancia
@@ -73,7 +75,7 @@ def medir_distancia():
     print(f"Distancia: {distancia:.2f} cm")
     return distancia
 
-def detect_hum_temp():
+def detect_hum_temp():#Sensor de humedad y temperatura
     humedad, temperatura = SensorHYT.read()
 
     print (f"Humedad: {humedad} % | Temp: {temperatura}")
@@ -81,7 +83,11 @@ def detect_hum_temp():
     return humedad, temperatura
 
 def detect_mov():
-    print("nah")
+    global Detectar_Movimiento
+    Detectar_Movimiento = True
+
+SensorMovimiento.on_detect = detect_mov
+
 
 def declarar_bandera(distancia):
     if distancia <= DISTANCIA_BAND_ROJA:#Bandera roja
@@ -103,6 +109,23 @@ def Mostrar_LCD(bandera, temp, hum):
     lcd.setCursor(1, 0)
     lcd.write(f"Temp:{temp}C Hum:{hum}%")
 
+def Aviso_Mov_LCD(bandera):#Aviso al detectar movimiento en el mar
+    lcd.clear()
+
+    lcd.setCursor(0, 0)
+    lcd.write(f"AVISO A BAÑISTAS")
+
+    lcd.setCursor(1, 0)
+    lcd.write(f"BANDERA: {bandera.value:4}")
+
+    time.sleep(2)
+    lcd.clear()
+    
+    lcd.setCursor(0, 0)
+    lcd.write(f"PELIGRO ABANDONEN")
+
+    lcd.setCursor(0, 1)
+    lcd.write(f"LAS AGUAS")
 
 
 def mostrar_información(bandera, temp, hum):
@@ -118,21 +141,32 @@ def mostrar_información(bandera, temp, hum):
                 print("Amarillo==========")
                 buzzer.write(0)
                 Mostrar_LCD(bandera, temp, hum)
-            case Bandera.ROJA:
+            case Bandera.ROJA:# Igual poner un if por si el servo ya esta en esa posición
                 servo.setAngle(POSICION_BAND_ROJA)
                 print("ROJO-##############")
                 buzzer.write(0)# Encendemos cuando esta demasiado cerca
-                Mostrar_LCD(bandera, temp, hum)
+                if Detectar_Movimiento:
+                    Aviso_Mov_LCD(bandera)
+
+                    Detectar_Movimiento = False
+                else:
+                    Mostrar_LCD(bandera, temp, hum)
+
     except KeyboardInterrupt:
             lcd.clear()
             buzzer.write(0)
             servo.setAngle(0)
 
+
+
 while True:    
     time.sleep(3)
+
     distancia_mar = medir_distancia()# Medimos la distancia al mar
     Bandera_levantada = declarar_bandera(distancia_mar)# Declaramos la bandera en base a la dustancia
     hum, temp = detect_hum_temp()# Cogemos la humedad y temperatura
+
+    
     # Ahora movemos la información a los outputs
 
     mostrar_información(Bandera_levantada, temp, hum)
