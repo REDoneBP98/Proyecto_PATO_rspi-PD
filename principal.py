@@ -31,6 +31,11 @@ class Bandera(Enum):
     AMARILLA = "Amarilla"
     ROJA = "Roja"
 
+class Band_Act(Enum):
+    VERDE = "Verde"
+    AMARILLA = "Amarilla"
+    ROJA = "Roja"
+
 Estado_Bandera = Bandera.VERDE #Estado por defecto
 
 Detectar_Movimiento = False
@@ -39,9 +44,9 @@ Detectar_Movimiento = False
 DISTANCIA_BAND_ROJA = 5.0 # La distancia mínima a partir de la cual se considera bandera roja, cm
 DISTANCIA_BAND_AMARILLA = 20.0 # Lo mismo pero para otras banderas
 
-POSICION_BAND_VERDE = 0
+POSICION_BAND_VERDE = 5
 POSICION_BAND_AMARILLA = 90
-POSICION_BAND_ROJA = 180
+POSICION_BAND_ROJA = 175
 
 def mostrar_bandera(banderota):
     match banderota:
@@ -99,6 +104,18 @@ def declarar_bandera(distancia):
 
     return Estado_Bandera
 
+def mover_servo(pos_band):#Si se levanta una bandera y ya esta en esa posición, no se hace nada. Sino, se mueve hasta la misma
+    levantada = Bandera.ROJA
+    if (pos_band == POSICION_BAND_VERDE) and (levantada != Bandera.VERDE):
+        levantada = Bandera.VERDE
+        servo.setAngle(POSICION_BAND_VERDE)
+    elif (pos_band == POSICION_BAND_AMARILLA) and (levantada != Bandera.AMARILLA):
+        levantada = Bandera.AMARILLA
+        servo.setAngle(POSICION_BAND_AMARILLA)
+    elif (pos_band == POSICION_BAND_ROJA) and (levantada != Bandera.ROJA):
+            levantada = Bandera.ROJA
+            servo.setAngle(POSICION_BAND_ROJA)
+
 
 def Mostrar_LCD(bandera, temp, hum):
     lcd.clear()
@@ -130,19 +147,20 @@ def Aviso_Mov_LCD(bandera):#Aviso al detectar movimiento en el mar
 
 def mostrar_información(bandera, temp, hum):
     try:
+        global Detectar_Movimiento
         match bandera:
             case Bandera.VERDE:
-                servo.setAngle(POSICION_BAND_VERDE)
+                mover_servo(POSICION_BAND_VERDE)
                 print("Verde-------------")
                 buzzer.write(0)
                 Mostrar_LCD(bandera, temp, hum)
             case Bandera.AMARILLA:
-                servo.setAngle(POSICION_BAND_AMARILLA)
+                mover_servo(POSICION_BAND_AMARILLA)
                 print("Amarillo==========")
                 buzzer.write(0)
                 Mostrar_LCD(bandera, temp, hum)
             case Bandera.ROJA:# Igual poner un if por si el servo ya esta en esa posición
-                servo.setAngle(POSICION_BAND_ROJA)
+                mover_servo(POSICION_BAND_ROJA)
                 print("ROJO-##############")
                 buzzer.write(0)# Encendemos cuando esta demasiado cerca
                 if Detectar_Movimiento:
