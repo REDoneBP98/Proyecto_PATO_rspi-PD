@@ -8,6 +8,7 @@ from enum import Enum
 from urllib import request
 import os
 
+from urllib.error import HTTPError
 from dotenv import load_dotenv
 from grove.display.jhd1802 import JHD1802
 from grove.grove_ultrasonic_ranger import GroveUltrasonicRanger
@@ -78,8 +79,10 @@ def save_fact_readings(temp, hum, pir, flag_id):
     try:
         request.urlopen(req, timeout=10).close()
         print(f"Data saved, row sended", flush=True)
+    except HTTPError as e:
+        print(f"Error: {e.code}: {e.read().decode()}", flush=True)
     except Exception as e:
-        print(f"upload failed: {e}", flush=True)
+            print(f"upload failed: {e}", flush=True)
 
 
 def save_fact_actuator_event(lcd_text, flag_id, servo_angle, buzzer_id):
@@ -108,6 +111,8 @@ def save_fact_actuator_event(lcd_text, flag_id, servo_angle, buzzer_id):
     try:
         request.urlopen(req, timeout=10).close()
         print(f"Data saved, row sended", flush=True)
+    except HTTPError as e:
+            print(f"Error: {e.code}: {e.read().decode()}", flush=True)
     except Exception as e:
         print(f"upload failed: {e}", flush=True)
 
@@ -261,6 +266,7 @@ while True:
         print(f"{ahora}")
         print("=======================================")
         Son_Buzzer = 0#El buzzer es el único de out que no siempre funciona, incluso el servo se mueve, aunque luego se quede fijo en una posición, luego no tiene porque reiniciarse
+        pir_movimiento = 0
         #Esperamos a que la pase el tiempo suficiente para volver a medir la distancia, humedad, temp, y declarar otra bandera
         if(ahora - Ultima_Medicion) >= TIEMPO_ESPERA:
             Ultima_Medicion = ahora #Transofrmamos la última medición en el ahora
@@ -273,7 +279,7 @@ while True:
         # Ahora movemos la información a los outputs
         
         if Bandera_Declarada == Bandera.ROJA:
-            pir_movimiento = 0 # Esto ns si hace falta
+             # Esto ns si hace falta
             pir_movimiento = SensorMovimiento.read()
             if pir_movimiento == 1:
                 info_mov_LCD = Aviso_Mov_LCD(Bandera_Declarada)
