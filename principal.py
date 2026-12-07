@@ -33,7 +33,9 @@ class Bandera(Enum):
 
 #VARIABLES GLOBALES
 levantada = None
+posicion_actual_servo = 0
 Ultima_Medicion = 0
+ultima_posicion_servo = 0
 TIEMPO_ESPERA = 4
 
 #                   NO TIENEN PORQUE SER LAS DISTANCIAS REALES    
@@ -48,16 +50,17 @@ load_dotenv()
 
 #QUEDA EL APARTADO QUE MANDA COSAS A SUPABASE
 SUPABASE_URL = os.getenv("SUPABASE_URL")
-SUPABASE_KEY = os.getenv("SUPABASE_KEY") 
+SUPABASE_KEY = os.getenv("SUPABASE_KEY")
 
 URL_FACT_ACTUATOR_EVENT = SUPABASE_URL.rstrip("/") + "/rest/v1/fact_actuator_event"
 URL_FACT_READINGS = SUPABASE_URL.rstrip("/") + "/rest/v1/fact_readings"
 
 
-def save_fact_readings(temp, hum, pir, flag_id):
+def save_fact_readings(distancia_mar, temp, hum, pir, flag_id):
     fecha_hora_act = datetime.now().isoformat()#Hora española, por si hace falta
 
     row = {#El id lo puede poner supabase solita, igual que la fehca y hora
+        "distance_cm": distancia_mar,
         "temp_c": temp,
         "humidity_pct": hum,
         "pir_detected": pir,
@@ -176,20 +179,20 @@ def declarar_bandera(distancia):
 
 def mover_servo(pos_band):#Si se levanta una bandera y ya esta en esa posición, no se hace nada. Sino, se mueve hasta la misma
     global levantada
-    posicion = 0
+    global posicion_actual_servo
     if (pos_band == POSICION_BAND_VERDE) and (levantada != Bandera.VERDE):
         levantada = Bandera.VERDE
         servo.setAngle(POSICION_BAND_VERDE)
-        posicion = POSICION_BAND_VERDE
+        posicion_actual_servo = POSICION_BAND_VERDE
     elif (pos_band == POSICION_BAND_AMARILLA) and (levantada != Bandera.AMARILLA):
         levantada = Bandera.AMARILLA
         servo.setAngle(POSICION_BAND_AMARILLA)
-        posicion = POSICION_BAND_AMARILLA
+        posicion_actual_servo = POSICION_BAND_AMARILLA
     elif (pos_band == POSICION_BAND_ROJA) and (levantada != Bandera.ROJA):
         levantada = Bandera.ROJA
         servo.setAngle(POSICION_BAND_ROJA)
-        posicion = POSICION_BAND_ROJA
-    return posicion
+        posicion_actual_servo = POSICION_BAND_ROJA
+    return posicion_actual_servo
 
 def Mostrar_LCD(bandera, temp, hum):
     lcd.clear()
@@ -226,25 +229,26 @@ def Aviso_Mov_LCD(bandera):#Aviso al detectar movimiento en el mar
 
 def mostrar_información(bandera, temp, hum):
     global Detectar_Movimiento
-    posicion_servo = 0
+    global posicion_actual_servo
     ruido = 0
     texto = ""
     match bandera:
         case Bandera.VERDE:
-            posicion_servo = mover_servo(POSICION_BAND_VERDE)
+            posicion_actual_servo = mover_servo(POSICION_BAND_VERDE)
             print("Verde-------------")
             ruido = funcion_buzzer(0)
             texto = Mostrar_LCD(bandera, temp, hum)
         case Bandera.AMARILLA:
-            posicion_servo = mover_servo(POSICION_BAND_AMARILLA)
+            posicion_actual_servo = mover_servo(POSICION_BAND_AMARILLA)
             print("Amarillo==========")
             ruido = funcion_buzzer(0)
             texto = Mostrar_LCD(bandera, temp, hum)
         case Bandera.ROJA:
             ruido = funcion_buzzer(1)
-            posicion_servo = mover_servo(POSICION_BAND_ROJA)
+            posicion_actual_servo = mover_servo(POSICION_BAND_ROJA)
             print("ROJO-##############")
-    return posicion_servo, texto, ruido
+
+    return posicion_actual_servo, texto, ruido
 
 def funcion_buzzer(n):
     estado = 0
@@ -252,6 +256,7 @@ def funcion_buzzer(n):
         buzzer.write(1)
         estado = 1
     else:
+        buzzer.write(0)
         estado = 0
     return estado
 
@@ -261,11 +266,13 @@ def funcion_buzzer(n):
 
 while True:    
     try:
+        
         ahora = time.time()
         print("=======================================")
         print(f"{ahora}")
         print("=======================================")
         Son_Buzzer = 0#El buzzer es el único de out que no siempre funciona, incluso el servo se mueve, aunque luego se quede fijo en una posición, luego no tiene porque reiniciarse
+        funcion_buzzer(Son_Buzzer)
         pir_movimiento = 0
         #Esperamos a que la pase el tiempo suficiente para volver a medir la distancia, humedad, temp, y declarar otra bandera
         if(ahora - Ultima_Medicion) >= TIEMPO_ESPERA:
@@ -274,7 +281,7 @@ while True:
             Bandera_Declarada, id_band = declarar_bandera(distancia_mar)# Declaramos la bandera en base a la dustancia
             hum, temp = detect_hum_temp()# Cogemos la humedad y temperatura
 
-            Pos_Servo, Info_LCD, Son_Buzzer = mostrar_información(Bandera_Declarada, temp, hum)
+            ultima_posicion_servo, Info_LCD, Son_Buzzer = mostrar_información(Bandera_Declarada, temp, hum)
         
         # Ahora movemos la información a los outputs
         
@@ -294,11 +301,11 @@ while True:
 
 
         if(ahora - Ultima_Medicion) >= 1:
-            save_fact_readings(temp, hum, pir_movimiento, id_band)
+            save_fact_readings(distancia_mar, temp, hum, pir_movimiento, id_band)
             if (Bandera_Declarada == Bandera.ROJA) and (pir_movimiento == 1):
-                save_fact_actuator_event(info_mov_LCD, id_band, Pos_Servo, Son_Buzzer)
+                save_fact_actuator_event(info_mov_LCD, id_band, ultima_posicion_servo, Son_Buzzer)
             else:
-                save_fact_actuator_event(Info_LCD, id_band, Pos_Servo, Son_Buzzer)
+                save_fact_actuator_event(Info_LCD, id_band, ultima_posicion_servo, Son_Buzzer)
         
         time.sleep(1)
         
