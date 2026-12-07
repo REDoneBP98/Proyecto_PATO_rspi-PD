@@ -180,19 +180,23 @@ def declarar_bandera(distancia):
 def mover_servo(pos_band):#Si se levanta una bandera y ya esta en esa posición, no se hace nada. Sino, se mueve hasta la misma
     global levantada
     global posicion_actual_servo
+    ruido = 0
     if (pos_band == POSICION_BAND_VERDE) and (levantada != Bandera.VERDE):
         levantada = Bandera.VERDE
         servo.setAngle(POSICION_BAND_VERDE)
         posicion_actual_servo = POSICION_BAND_VERDE
+        ruido = funcion_buzzer(0)
     elif (pos_band == POSICION_BAND_AMARILLA) and (levantada != Bandera.AMARILLA):
         levantada = Bandera.AMARILLA
         servo.setAngle(POSICION_BAND_AMARILLA)
         posicion_actual_servo = POSICION_BAND_AMARILLA
+        ruido = funcion_buzzer(0)
     elif (pos_band == POSICION_BAND_ROJA) and (levantada != Bandera.ROJA):
         levantada = Bandera.ROJA
         servo.setAngle(POSICION_BAND_ROJA)
         posicion_actual_servo = POSICION_BAND_ROJA
-    return posicion_actual_servo
+        ruido = funcion_buzzer(1)
+    return posicion_actual_servo, ruido
 
 def Mostrar_LCD(bandera, temp, hum):
     lcd.clear()
@@ -234,18 +238,15 @@ def mostrar_información(bandera, temp, hum):
     texto = ""
     match bandera:
         case Bandera.VERDE:
-            posicion_actual_servo = mover_servo(POSICION_BAND_VERDE)
+            posicion_actual_servo, ruido = mover_servo(POSICION_BAND_VERDE)
             print("Verde-------------")
-            ruido = funcion_buzzer(0)
             texto = Mostrar_LCD(bandera, temp, hum)
         case Bandera.AMARILLA:
-            posicion_actual_servo = mover_servo(POSICION_BAND_AMARILLA)
+            posicion_actual_servo, ruido = mover_servo(POSICION_BAND_AMARILLA)
             print("Amarillo==========")
-            ruido = funcion_buzzer(0)
             texto = Mostrar_LCD(bandera, temp, hum)
         case Bandera.ROJA:
-            ruido = funcion_buzzer(1)
-            posicion_actual_servo = mover_servo(POSICION_BAND_ROJA)
+            posicion_actual_servo, ruido = mover_servo(POSICION_BAND_ROJA)
             print("ROJO-##############")
 
     return posicion_actual_servo, texto, ruido
@@ -263,7 +264,8 @@ def funcion_buzzer(n):
 #=======================================================================
 #=======================================================================
 
-
+Son_Buzzer = 0
+Ultimo_Guardado = 0
 while True:    
     try:
         
@@ -271,8 +273,7 @@ while True:
         print("=======================================")
         print(f"{ahora}")
         print("=======================================")
-        Son_Buzzer = 0#El buzzer es el único de out que no siempre funciona, incluso el servo se mueve, aunque luego se quede fijo en una posición, luego no tiene porque reiniciarse
-        funcion_buzzer(Son_Buzzer)
+        #El buzzer es el único de out que no siempre funciona, incluso el servo se mueve, aunque luego se quede fijo en una posición, luego no tiene porque reiniciarse
         pir_movimiento = 0
         #Esperamos a que la pase el tiempo suficiente para volver a medir la distancia, humedad, temp, y declarar otra bandera
         if(ahora - Ultima_Medicion) >= TIEMPO_ESPERA:
@@ -282,11 +283,12 @@ while True:
             hum, temp = detect_hum_temp()# Cogemos la humedad y temperatura
 
             ultima_posicion_servo, Info_LCD, Son_Buzzer = mostrar_información(Bandera_Declarada, temp, hum)
-        
+            print(f"EL SONIDO: {Son_Buzzer}")
+        else:
+            Son_Buzzer = funcion_buzzer(0)
         # Ahora movemos la información a los outputs
         
         if Bandera_Declarada == Bandera.ROJA:
-             # Esto ns si hace falta
             pir_movimiento = SensorMovimiento.read()
             if pir_movimiento == 1:
                 info_mov_LCD = Aviso_Mov_LCD(Bandera_Declarada)
@@ -294,13 +296,12 @@ while True:
                 Fecha_detect_mov = datetime.now().strftime("%d-%m-%Y")#Esto guarda el día en el que se ha detectado movimiento
                 Hora_detect_mov = datetime.now().strftime("%H:%M:%S")#Esto guarda la hora en la que se detecto movimiento
             else:
-
                 Info_LCD = Mostrar_LCD(Bandera_Declarada, temp, hum)
         else:
             Son_Buzzer = funcion_buzzer(0)
 
-
-        if(ahora - Ultima_Medicion) >= 1:
+        if(ahora - Ultimo_Guardado) >= 1:
+            Ultimo_Guardado = ahora
             save_fact_readings(distancia_mar, temp, hum, pir_movimiento, id_band)
             if (Bandera_Declarada == Bandera.ROJA) and (pir_movimiento == 1):
                 save_fact_actuator_event(info_mov_LCD, id_band, ultima_posicion_servo, Son_Buzzer)
