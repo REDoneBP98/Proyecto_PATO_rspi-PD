@@ -171,6 +171,7 @@ def lcd_show(line1, line2=""):
     """Write two lines (16 chars max each) on the LCD. Returns the text shown."""
     line1, line2 = line1[:16], line2[:16]
     lcd.clear()
+    time.sleep(0.005)           # Allow enough time for the screen to clear properly, without cutting off words from other text
     lcd.setCursor(0, 0)
     lcd.write(line1.ljust(16))
     lcd.setCursor(1, 0)
